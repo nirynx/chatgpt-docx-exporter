@@ -1,0 +1,29 @@
+{
+  "name": "chatgpt-docx-exporter",
+  "version": "1.0.0",
+  "description": "Production-quality Chrome and Brave extension that exports ChatGPT conversations and individual messages into professionally formatted Microsoft Word (.docx) documents with native OMML math equations and preserved images.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node esbuild.config.mjs",
+    "test": "vitest run",
+    "package": "node esbuild.config.mjs --zip"
+  },
+  "dependencies": {
+    "docx": "^9.6.1",
+    "jszip": "^3.10.1",
+    "katex": "^0.16.38",
+    "mathml2omml": "^0.5.0",
+    "temml": "^0.13.02"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.1.38",
+    "@types/jsdom": "^27.0.0",
+    "@types/katex": "^0.16.8",
+    "@types/node": "^25.5.0",
+    "esbuild": "^0.28.0",
+    "jsdom": "^28.1.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.0"
+  }
+}

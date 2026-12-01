@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChatGPT to Word (.docx)</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header class="header">
+        <div class="brand">
+          <img src="../icons/icon32.png" alt="Logo" class="logo" />
+          <div>
+            <h1>ChatGPT to Word</h1>
+            <p class="subtitle">Native Equations &amp; Media Exporter</p>
+          </div>
+        </div>
+        <span id="status-badge" class="badge badge-muted">Checking...</span>
+      </header>
+
+      <section class="action-box">
+        <div id="conv-info" class="conv-info">Open a ChatGPT conversation to export.</div>
+        <button id="export-btn" class="primary-btn" disabled>
+          Export Conversation (.docx)
+        </button>
+        <div id="action-feedback" class="feedback"></div>
+      </section>
+
+      <section class="settings-section">
+        <div class="section-header">
+          <h2>Export Settings</h2>
+          <button id="reset-btn" class="link-btn" type="button">Reset Defaults</button>
+        </div>
+
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <span>Include user messages</span>
+            <input type="checkbox" id="opt-user" />
+          </label>
+          <label class="toggle-row">
+            <span>Include assistant responses</span>
+            <input type="checkbox" id="opt-assistant" />
+          </label>
+          <label class="toggle-row">
+            <span>Include images</span>
+            <input type="checkbox" id="opt-images" />
+          </label>
+          <label class="toggle-row">
+            <span>Include code blocks</span>
+            <input type="checkbox" id="opt-code" />
+          </label>
+          <label class="toggle-row">
+            <span>Include timestamps</span>
+            <input type="checkbox" id="opt-timestamps" />
+          </label>
+          <label class="toggle-row">
+            <span>Include message separators</span>
+            <input type="checkbox" id="opt-separators" />
+          </label>
+        </div>
+
+        <div class="select-group">
+          <label for="opt-doc-style">Document formatting style</label>
+          <select id="opt-doc-style">
+            <option value="academic">Academic / Technical (Calibri, 1" margins)</option>
+            <option value="modern">Modern Clean (Segoe UI, spacious)</option>
+            <option value="compact">Compact Reference (Arial, dense)</option>
+          </select>
+        </div>
+
+        <div class="select-group">
+          <label for="opt-code-theme">Code-block theme</label>
+          <select id="opt-code-theme">
+            <option value="light">Light (print-friendly)</option>
+            <option value="dark">Dark (IDE slate)</option>
+          </select>
+        </div>
+      </section>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>
