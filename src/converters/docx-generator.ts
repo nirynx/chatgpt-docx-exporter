@@ -613,19 +613,23 @@ function buildMessageHeader(
   return new Paragraph({
     keepNext: true,
     spacing: { before: 180, after: 80 },
-    border: {
-      left: {
-        style: BorderStyle.SINGLE,
-        size: 24,
-        color: accent,
-        space: 8,
-      },
-    },
-    shading: {
-      type: ShadingType.CLEAR,
-      color: "auto",
-      fill: isUser ? "F3F6FA" : "F2F9F6",
-    },
+    border: isUser
+      ? {
+          left: {
+            style: BorderStyle.SINGLE,
+            size: 24,
+            color: accent,
+            space: 8,
+          },
+        }
+      : undefined,
+    shading: isUser
+      ? {
+          type: ShadingType.CLEAR,
+          color: "auto",
+          fill: "F3F6FA",
+        }
+      : undefined,
     children: runs,
   });
 }

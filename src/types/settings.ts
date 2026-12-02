@@ -52,7 +52,7 @@ export const DOCUMENT_STYLE_PROFILES: Record<DocumentStylePreset, StyleProfile> 
     paragraphAfterPt: 120, // 6pt
     marginTwips: 1440, // 1 inch
     userAccentHex: "1E3A5F",
-    assistantAccentHex: "0F5C4D",
+    assistantAccentHex: "374151",
     textHex: "1F2328",
     mutedHex: "57606A",
     borderHex: "D0D7DE",
@@ -70,7 +70,7 @@ export const DOCUMENT_STYLE_PROFILES: Record<DocumentStylePreset, StyleProfile> 
     paragraphAfterPt: 140, // 7pt
     marginTwips: 1260, // 0.875 inch
     userAccentHex: "2563EB",
-    assistantAccentHex: "059669",
+    assistantAccentHex: "374151",
     textHex: "111827",
     mutedHex: "6B7280",
     borderHex: "E5E7EB",
@@ -88,7 +88,7 @@ export const DOCUMENT_STYLE_PROFILES: Record<DocumentStylePreset, StyleProfile> 
     paragraphAfterPt: 80, // 4pt
     marginTwips: 900, // 0.625 inch
     userAccentHex: "334155",
-    assistantAccentHex: "0F766E",
+    assistantAccentHex: "334155",
     textHex: "0F172A",
     mutedHex: "64748B",
     borderHex: "CBD5E1",

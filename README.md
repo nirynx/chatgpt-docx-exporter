@@ -1,5 +1,7 @@
 # ChatGPT to Word (.docx) Exporter
 
+<img src="src/assets/icons/icon128.png" width="96" alt="ChatGPT to Word (.docx) Exporter Icon" />
+
 A production-quality **Manifest V3** browser extension for **Google Chrome** and **Brave** that exports full ChatGPT conversations or individual messages into cleanly formatted Microsoft Word (`.docx`) documents—complete with **native editable Word equations (OMML)**, preserved images, editable tables, syntax-highlighted code blocks, and full rich-text fidelity.
 
 ---

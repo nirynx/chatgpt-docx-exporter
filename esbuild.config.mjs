@@ -131,9 +131,15 @@ function generateAndCopyIcons() {
   ensureDir(ICONS_SRC);
   ensureDir(ICONS_DIST);
   for (const size of [16, 32, 48, 128]) {
-    const png = createIconPng(size);
-    fs.writeFileSync(path.join(ICONS_SRC, `icon${size}.png`), png);
-    fs.writeFileSync(path.join(ICONS_DIST, `icon${size}.png`), png);
+    const srcPath = path.join(ICONS_SRC, `icon${size}.png`);
+    const distPath = path.join(ICONS_DIST, `icon${size}.png`);
+    if (fs.existsSync(srcPath)) {
+      fs.copyFileSync(srcPath, distPath);
+    } else {
+      const png = createIconPng(size);
+      fs.writeFileSync(srcPath, png);
+      fs.writeFileSync(distPath, png);
+    }
   }
 }
 

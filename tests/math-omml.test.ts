@@ -73,6 +73,17 @@ describe("MathML to OMML converter", () => {
     expect(cases!.xmlString).toContain("&lt;");
     expect(cases!.xmlString).toContain('<m:begChr m:val="{"/>');
 
+    // Verify unbalanced rows in cases/aligned pad <m:mr> to equal <m:e> column counts
+    const unbalancedCases = convertLatexToOmml(
+      String.raw`f(x) = \begin{cases} 0 \\ 1 & x > 0 \end{cases}`,
+      true,
+    );
+    expect(unbalancedCases).not.toBeNull();
+    const mrMatches = unbalancedCases!.xmlString.match(/<m:mr>[\s\S]*?<\/m:mr>/g) ?? [];
+    expect(mrMatches).toHaveLength(2);
+    expect((mrMatches[0]!.match(/<m:e(?:\s|>|\/)/g) ?? []).length).toBe(2);
+    expect((mrMatches[1]!.match(/<m:e(?:\s|>|\/)/g) ?? []).length).toBe(2);
+
     // Verify no empty <m:e/> in n-ary operators or scripts (eliminates Word dotted boxes)
     const complex = convertLatexToOmml(TEST_EQUATIONS[TEST_EQUATIONS.length - 1][1], true);
     expect(complex).not.toBeNull();

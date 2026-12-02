@@ -141,7 +141,7 @@ function extractSingleRoleBlock(
       blocks.push(
         ...parseBlockChildren(container, {
           preservePreWrapWhitespace: false,
-          detectRawLatexInText: false,
+          detectRawLatexInText: true,
         }),
       );
     }
@@ -175,7 +175,7 @@ function extractSingleRoleBlock(
   // Fallback if no .markdown/.prose/.ProseMirror wrapper is present
   const fallbackBlocks = parseBlockChildren(roleEl, {
     preservePreWrapWhitespace: false,
-    detectRawLatexInText: false,
+    detectRawLatexInText: true,
   });
   if (fallbackBlocks.length > 0) return fallbackBlocks;
 

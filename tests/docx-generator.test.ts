@@ -165,6 +165,13 @@ Budget note: costs $50 to $100.</div>
     expect(docXml).not.toContain("\\frac{-b");
     expect(docXml).not.toContain("Copy code");
 
+    // Verify assistant header has no green highlighting, shading, or green vertical bar
+    expect(docXml).toContain("ASSISTANT");
+    expect(docXml).not.toContain("F2F9F6");
+    expect(docXml).not.toContain("0F5C4D");
+    expect(docXml).not.toContain("059669");
+    expect(docXml).not.toContain("0F766E");
+
     // Verify editable Word tables exist (code block + comparison table)
     expect(docXml).toContain("<w:tbl>");
     expect(docXml).toContain("Quadratic Formula");

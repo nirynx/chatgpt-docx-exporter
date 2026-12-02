@@ -836,7 +836,7 @@ function convertMathmlNode(node: MmlNode): XmlAstNode[] {
         .split(/\s+/)
         .filter(Boolean);
 
-      const mrElements: XmlAstNode[] = [];
+      const rowCellLists: XmlAstNode[][] = [];
       for (const row of rows) {
         const rawCells = row.children.filter((c) => c.tag === "mtd");
         // Skip equation number label in mlabeledtr (first child)
@@ -858,8 +858,16 @@ function convertMathmlNode(node: MmlNode): XmlAstNode[] {
           return el("m:e", undefined, convertChildrenList(cell.children));
         });
 
-        mrElements.push(el("m:mr", undefined, eNodes));
+        rowCellLists.push(eNodes);
       }
+
+      const targetCols = Math.max(1, maxCols);
+      const mrElements: XmlAstNode[] = rowCellLists.map((eNodes) => {
+        while (eNodes.length < targetCols) {
+          eNodes.push(el("m:e"));
+        }
+        return el("m:mr", undefined, eNodes);
+      });
 
       const mcNodes: XmlAstNode[] = [];
       for (let c = 0; c < Math.max(1, maxCols); c++) {
@@ -1020,6 +1028,19 @@ export function convertLatexToOmml(
 
   if (!mathmlNode && domMathml) {
     mathmlNode = parseMathmlXml(domMathml);
+  }
+
+  if (!mathmlNode && cleanLatex) {
+    try {
+      const mmlStr = temml.renderToString(cleanLatex, {
+        displayMode,
+        xml: true,
+        throwOnError: false,
+      });
+      mathmlNode = parseMathmlXml(mmlStr);
+    } catch {
+      // Ignore secondary fallback failure
+    }
   }
 
   if (!mathmlNode) {

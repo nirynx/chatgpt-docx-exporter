@@ -123,13 +123,15 @@ function extractMathFromElement(el: HTMLElement): { latex: string; domMathml?: s
     Boolean(el.closest(".katex-display")) ||
     el.getAttribute("display") === "block";
 
-  const annotation = el.querySelector<Element>('annotation[encoding="application/x-tex"]');
+  const annotation =
+    el.querySelector<Element>('annotation[encoding="application/x-tex"]') ??
+    el.querySelector<Element>('annotation[encoding*="tex" i]');
   const mathEl =
     el.tagName.toLowerCase() === "math"
       ? el
       : el.querySelector<Element>(".katex-mathml math") ?? el.querySelector<Element>("math");
 
-  let latex = annotation?.textContent?.trim() ?? "";
+  let latex = annotation?.textContent?.trim() ?? el.getAttribute("data-latex")?.trim() ?? "";
   let domMathml: string | undefined;
 
   if (mathEl) {
@@ -874,7 +876,12 @@ export function parseBlockChildren(
             continue;
           }
         }
-        if (isMathElement(sole) && sole.classList.contains("katex-display")) {
+        if (
+          isMathElement(sole) &&
+          (sole.classList.contains("katex-display") ||
+            sole.classList.contains("math-display") ||
+            sole.getAttribute("display") === "block")
+        ) {
           const extracted = extractMathFromElement(sole);
           if (extracted) {
             blocks.push({
