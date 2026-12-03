@@ -24,28 +24,28 @@
 
 ---
 
-## ✨ Key Features
+##  Key Features
 
-- **📄 Full Conversation Export**  
+- **Full Conversation Export**  
   Click **Export `.docx`** in the ChatGPT header (or from the extension popup) to export the entire conversation in chronological order. Automatically performs a non-destructive scroll sweep on long or virtualized threads so off-screen turns aren't missed.
-- **💬 Individual Message Export**  
+- **Individual Message Export**  
   Click the Word export button on any **User** or **Assistant** message to save just that message as its own standalone `.docx` file.
 - **∑ Native Microsoft Word Equations (OMML)**  
   - Extracts LaTeX & MathML directly from ChatGPT's KaTeX DOM (plus raw `$...$`, `$$...$$`, `\(...\)`, and `\[...\]` in user prompts while safely ignoring currency like `$50`).
   - Converts inline and display math—fractions, roots, summations, products, integrals, limits, matrices, determinants, `cases`, `aligned` blocks, accents (`\hat`, `\vec`, `\bar`, `\tilde`), binomials, overbrace/underbrace, and Greek symbols—into **native editable Office Math (`<m:oMath>` / `<m:oMathPara>`)**.
   - Falls back to a crisp **3× DPI transparent PNG** for rare unsupported macros—never dumping raw LaTeX source into your document.
-- **🖼️ High-Fidelity Image Preservation**  
+- **High-Fidelity Image Preservation**  
   - Captures uploaded images, DALL·E / GPT-4o generated images, captioned figures, and inline SVG diagrams.
   - Fetches authenticated same-origin and `oaiusercontent.com` assets with deduplicated caching, preserves aspect ratios, keeps PNG/JPEG/GIF/BMP uncompressed, and transcodes WebP/AVIF/SVG to lossless PNG.
   - Inserts a clear `[Image unavailable: ...]` placeholder if a signed URL has expired rather than silently dropping it.
-- **📝 Rich Text, Editable Tables & Code Blocks**  
+- **Rich Text, Editable Tables & Code Blocks**  
   - Preserves H1–H6 headings, bold, italic, underline, strikethrough, superscript/subscript, inline code, blockquotes, horizontal rules, hyperlinks, web citations, nested bullet/numbered lists, Unicode symbols, and emojis.
   - Converts HTML tables into **real editable Word tables** with proportional column widths, repeating headers, cell alignment, and inline math.
   - Formats code blocks with language labels, preserved indentation/tabs, syntax highlighting, and **Light** or **Dark** themes.
 
 ---
 
-## 🚀 Installation
+## Installation
 
 ### Option A: From GitHub Releases *(Recommended — No Node.js Required)*
 
@@ -72,7 +72,7 @@ Then load the generated `dist/` folder via **Load unpacked** in `chrome://extens
 
 ---
 
-## ⚙️ Export Settings
+## Export Settings
 
 Click the extension icon in your browser toolbar to customize:
 
@@ -85,7 +85,7 @@ Click the extension icon in your browser toolbar to customize:
 
 ---
 
-## 🏗️ Project Architecture
+## Project Architecture
 
 ```text
 src/
@@ -116,7 +116,7 @@ src/
 
 ---
 
-## 🛠️ Development & Testing
+## Development & Testing
 
 ```bash
 # Install dependencies
@@ -137,7 +137,7 @@ npm run package
 
 ---
 
-## 📌 Notes & Limitations
+## Notes & Limitations
 
 - **Expired Image URLs:** ChatGPT uses time-limited signed URLs (`files.oaiusercontent.com`) for older sessions. If an image has expired before export, a clear `[Image unavailable: ...]` notice is inserted instead of failing silently.
 - **Unloaded Deep History:** The extension exports the currently loaded conversation and scrolls through all virtualized turns within it; it does not call undocumented ChatGPT backend APIs.
