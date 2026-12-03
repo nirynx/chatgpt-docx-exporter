@@ -1,57 +1,91 @@
-# ChatGPT to Word (.docx) Exporter
+<div align="center">
+  <img src="src/assets/icons/icon128.png" width="96" alt="ChatGPT to Word (.docx) Exporter Icon" />
+  <h1>ChatGPT to Word (<code>.docx</code>) Exporter</h1>
+  <p>
+    <strong>Export full ChatGPT conversations or individual messages into clean, publication-ready Microsoft Word documents.</strong><br />
+    Native editable Word equations (OMML) • Preserved images • Editable tables • Syntax-highlighted code blocks
+  </p>
 
-<img src="src/assets/icons/icon128.png" width="96" alt="ChatGPT to Word (.docx) Exporter Icon" />
+  <p>
+    <img src="https://img.shields.io/badge/Manifest-V3-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Manifest V3" />
+    <img src="https://img.shields.io/badge/Browsers-Chrome%20%7C%20Brave-0F766E?style=for-the-badge&logo=brave&logoColor=white" alt="Chrome & Brave" />
+    <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/Equations-Native%20OMML-7C3AED?style=for-the-badge" alt="Native Word OMML" />
+  </p>
 
-A production-quality **Manifest V3** browser extension for **Google Chrome** and **Brave** that exports full ChatGPT conversations or individual messages into cleanly formatted Microsoft Word (`.docx`) documents—complete with **native editable Word equations (OMML)**, preserved images, editable tables, syntax-highlighted code blocks, and full rich-text fidelity.
+  <p>
+    <a href="#-key-features">Features</a> •
+    <a href="#-installation">Installation</a> •
+    <a href="#-export-settings">Settings</a> •
+    <a href="#-project-architecture">Architecture</a> •
+    <a href="#-development--testing">Development</a>
+  </p>
+</div>
 
 ---
 
-## Key Features
+## ✨ Key Features
 
-- **Full Conversation Export**: Click **Export `.docx`** in the ChatGPT conversation header (or from the extension popup). Automatically performs a non-destructive scroll sweep when conversations are long or virtualized so messages outside the current viewport are captured in exact chronological order without duplicates.
-- **Individual Message Export**: Click the Word export icon on any **User** or **Assistant** message to export just that message as an independent `.docx` file.
-- **Native Microsoft Word Equations (OMML)**:
-  - Extracts LaTeX & MathML directly from ChatGPT's KaTeX DOM (plus raw `$...$` / `$$...$$` / `\(...\)` / `\[...\]` in user prompts while ignoring currency like `$50`).
-  - Converts inline and display equations—fractions, square/higher roots, summations, products, integrals, limits, matrices, determinants, `cases`, `aligned` equations, accents (`\hat`, `\vec`, `\bar`, `\tilde`), binomials, overbrace/underbrace, and Greek symbols—into native **Office Math Markup Language (`<m:oMath>` / `<m:oMathPara>`)** editable directly in Word's Equation Editor.
-  - Includes a high-resolution (3× DPI) transparent PNG fallback if an exotic expression cannot be represented in OMML—never falling back to raw LaTeX source text.
-- **High-Fidelity Image Preservation**:
-  - Captures user-uploaded images, DALL·E / GPT-4o generated images, figures with captions, and substantive inline SVG diagrams.
-  - Fetches authenticated same-origin (`/backend-api/estuary/content...`) and CDN (`oaiusercontent.com`) assets with deduplicated caching, preserves original aspect ratios, keeps PNG/JPEG/GIF/BMP bytes uncompressed, and transparently transcodes WebP/AVIF/SVG to lossless PNG for full Word compatibility.
-  - Emits a clear inline warning placeholder if an image is expired or unreachable rather than silently omitting it.
-- **Rich Text, Tables & Code Blocks**:
+- **📄 Full Conversation Export**  
+  Click **Export `.docx`** in the ChatGPT header (or from the extension popup) to export the entire conversation in chronological order. Automatically performs a non-destructive scroll sweep on long or virtualized threads so off-screen turns aren't missed.
+- **💬 Individual Message Export**  
+  Click the Word export button on any **User** or **Assistant** message to save just that message as its own standalone `.docx` file.
+- **∑ Native Microsoft Word Equations (OMML)**  
+  - Extracts LaTeX & MathML directly from ChatGPT's KaTeX DOM (plus raw `$...$`, `$$...$$`, `\(...\)`, and `\[...\]` in user prompts while safely ignoring currency like `$50`).
+  - Converts inline and display math—fractions, roots, summations, products, integrals, limits, matrices, determinants, `cases`, `aligned` blocks, accents (`\hat`, `\vec`, `\bar`, `\tilde`), binomials, overbrace/underbrace, and Greek symbols—into **native editable Office Math (`<m:oMath>` / `<m:oMathPara>`)**.
+  - Falls back to a crisp **3× DPI transparent PNG** for rare unsupported macros—never dumping raw LaTeX source into your document.
+- **🖼️ High-Fidelity Image Preservation**  
+  - Captures uploaded images, DALL·E / GPT-4o generated images, captioned figures, and inline SVG diagrams.
+  - Fetches authenticated same-origin and `oaiusercontent.com` assets with deduplicated caching, preserves aspect ratios, keeps PNG/JPEG/GIF/BMP uncompressed, and transcodes WebP/AVIF/SVG to lossless PNG.
+  - Inserts a clear `[Image unavailable: ...]` placeholder if a signed URL has expired rather than silently dropping it.
+- **📝 Rich Text, Editable Tables & Code Blocks**  
   - Preserves H1–H6 headings, bold, italic, underline, strikethrough, superscript/subscript, inline code, blockquotes, horizontal rules, hyperlinks, web citations, nested bullet/numbered lists, Unicode symbols, and emojis.
-  - Converts HTML tables into real editable Word tables with proportional column widths, repeating headers, alignment, and inline math/formatting inside cells.
-  - Formats code blocks with language labels, preserved indentation/whitespace, syntax highlighting, and selectable **Light** or **Dark** themes.
-- **Configurable Settings**: Toggle user/assistant messages, images, code blocks, timestamps, message separators, document style (`Academic / Technical`, `Modern Clean`, `Compact Reference`), and code-block theme (`Light` / `Dark`).
+  - Converts HTML tables into **real editable Word tables** with proportional column widths, repeating headers, cell alignment, and inline math.
+  - Formats code blocks with language labels, preserved indentation/tabs, syntax highlighting, and **Light** or **Dark** themes.
 
 ---
 
-## Installation Instructions
+## 🚀 Installation
 
-### Option 1: Load Unpacked in Google Chrome
+### Option A: From GitHub Releases *(Recommended — No Node.js Required)*
 
-1. Download or locate the built unpacked extension folder:
-   `chatgpt-docx-exporter/dist`
-   *(If you have `chatgpt-docx-exporter-v1.0.0.zip`, extract it to a permanent folder first.)*
-2. Open Chrome and navigate to `chrome://extensions`.
-3. Enable **Developer mode** using the toggle in the top-right corner.
-4. Click **Load unpacked**.
-5. Select the `dist` folder (the folder containing `manifest.json`).
-6. Pin **ChatGPT to Word (.docx) Exporter** from the Chrome Extensions puzzle-piece menu for quick access to settings.
-7. Open or refresh `https://chatgpt.com`.
+1. Download `chatgpt-docx-exporter-v1.0.0.zip` from [**Releases**](https://github.com/nirynx/chatgpt-docx-exporter/releases) and extract it to a permanent folder.
+2. Open your browser's extensions page:
+   - **Google Chrome:** `chrome://extensions`
+   - **Brave:** `brave://extensions`
+3. Enable **Developer mode** (toggle in the top-right corner).
+4. Click **Load unpacked** and select the extracted folder (containing `manifest.json`).
+5. Open or refresh [`chatgpt.com`](https://chatgpt.com) — you're ready to export!
 
-### Option 2: Load Unpacked in Brave
+*(Tip: Pin **ChatGPT to Word (.docx) Exporter** from the extensions toolbar menu for quick access to settings.)*
 
-1. Locate `chatgpt-docx-exporter/dist` (or extract `chatgpt-docx-exporter-v1.0.0.zip`).
-2. Open Brave and navigate to `brave://extensions`.
-3. Enable **Developer mode** using the toggle in the top-right corner.
-4. Click **Load unpacked**.
-5. Select the `dist` folder containing `manifest.json`.
-6. Open or refresh `https://chatgpt.com`. *(Note: Brave Shields do not block local extension content scripts or downloads on ChatGPT.)*
+### Option B: Build from Source
+
+```bash
+git clone https://github.com/nirynx/chatgpt-docx-exporter.git
+cd chatgpt-docx-exporter
+npm install
+npm run build
+```
+
+Then load the generated `dist/` folder via **Load unpacked** in `chrome://extensions` or `brave://extensions`.
 
 ---
 
-## Project Architecture
+## ⚙️ Export Settings
+
+Click the extension icon in your browser toolbar to customize:
+
+| Setting | Options |
+| :--- | :--- |
+| **Message Filters** | Include/exclude User messages and Assistant responses |
+| **Rich Content** | Toggle Images, Code blocks, Timestamps, and Message separators |
+| **Document Style** | `Academic / Technical`, `Modern Clean`, or `Compact Reference` |
+| **Code Block Theme** | `Light` (print-friendly) or `Dark` (IDE slate) |
+
+---
+
+## 🏗️ Project Architecture
 
 ```text
 src/
@@ -82,15 +116,7 @@ src/
 
 ---
 
-## Known Limitations & Notes
-
-- **Expired Image URLs**: ChatGPT uses time-limited signed URLs (`files.oaiusercontent.com`) for some older sessions. If an image URL has expired before export, the extension inserts a clear `[Image unavailable: ...]` notice in the document instead of failing silently.
-- **Unloaded Deep History**: If ChatGPT has only loaded recent turns via server pagination (rather than DOM virtualization), the extension exports the currently loaded thread and scrolls through all virtualized turns within it; it does not call undocumented ChatGPT backend APIs.
-- **Exotic Custom TeX Macros**: Standard LaTeX, AMS math (`aligned`, `cases`, `pmatrix`, `bmatrix`, `vmatrix`), and KaTeX macros are converted to native Word OMML. Rare unsupported macros automatically render via the high-DPI transparent PNG fallback.
-
----
-
-## Development & Testing
+## 🛠️ Development & Testing
 
 ```bash
 # Install dependencies
@@ -108,3 +134,11 @@ npm run build
 # Build ./dist and package chatgpt-docx-exporter-v1.0.0.zip
 npm run package
 ```
+
+---
+
+## 📌 Notes & Limitations
+
+- **Expired Image URLs:** ChatGPT uses time-limited signed URLs (`files.oaiusercontent.com`) for older sessions. If an image has expired before export, a clear `[Image unavailable: ...]` notice is inserted instead of failing silently.
+- **Unloaded Deep History:** The extension exports the currently loaded conversation and scrolls through all virtualized turns within it; it does not call undocumented ChatGPT backend APIs.
+- **Custom TeX Macros:** Standard LaTeX, AMS math (`aligned`, `cases`, `pmatrix`, `bmatrix`, `vmatrix`), and KaTeX macros convert to native Word OMML. Rare unsupported macros automatically render via the high-DPI transparent PNG fallback.
