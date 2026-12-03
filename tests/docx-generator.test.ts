@@ -166,7 +166,7 @@ Budget note: costs $50 to $100.</div>
     expect(docXml).not.toContain("Copy code");
 
     // Verify assistant header has no green highlighting, shading, or green vertical bar
-    expect(docXml).toContain("ASSISTANT");
+    expect(docXml).toContain(">Assistant<");
     expect(docXml).not.toContain("F2F9F6");
     expect(docXml).not.toContain("0F5C4D");
     expect(docXml).not.toContain("059669");
@@ -196,7 +196,7 @@ Budget note: costs $50 to $100.</div>
     const darkZip = await JSZip.loadAsync(darkBytes);
     const darkXml = await darkZip.file("word/document.xml")!.async("string");
     expect(darkXml).toContain("1E222A"); // Dark code background hex
-    expect(darkXml).not.toContain(">USER<"); // User message excluded
+    expect(darkXml).not.toContain(">User<"); // User message excluded
 
     // Save comprehensive sample for Microsoft Word COM verification
     const scratchDir =

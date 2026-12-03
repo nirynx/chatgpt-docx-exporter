@@ -41,7 +41,7 @@ export function isSkippableNoiseElement(el: HTMLElement): boolean {
   if (el.hasAttribute("data-cgpt-docx-ui")) return true;
 
   const tag = el.tagName.toLowerCase();
-  if (tag === "script" || tag === "style" || tag === "noscript" || tag === "template") {
+  if (tag === "script" || tag === "style" || tag === "noscript" || tag === "template" || tag === "time") {
     return true;
   }
 
@@ -54,7 +54,7 @@ export function isSkippableNoiseElement(el: HTMLElement): boolean {
   }
 
   const testId = el.getAttribute("data-testid") ?? "";
-  if (UI_NOISE_TESTIDS.some((id) => testId.includes(id))) {
+  if (UI_NOISE_TESTIDS.some((id) => testId.includes(id)) || testId.includes("timestamp")) {
     return true;
   }
 

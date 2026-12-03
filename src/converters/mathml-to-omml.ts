@@ -1,5 +1,6 @@
 import temml from "temml";
 import { convertToXmlComponent, ImportedXmlComponent } from "docx";
+import { MathBlock, TableBlock, TableCellNode, TableRowNode, TextAlignment } from "../types/ast";
 import { normalizeLatex } from "./latex-normalizer";
 import { logWarn } from "../core/error-handler";
 
@@ -130,7 +131,16 @@ function txt(text: string): XmlAstNode {
   return { type: "text", text };
 }
 
-function ctrlPr(): XmlAstNode {
+function ctrlPr(fontSizeHalfPt?: number): XmlAstNode {
+  if (fontSizeHalfPt) {
+    const sz = String(fontSizeHalfPt);
+    return el("m:ctrlPr", undefined, [
+      el("w:rPr", undefined, [
+        el("w:sz", { "w:val": sz }),
+        el("w:szCs", { "w:val": sz }),
+      ]),
+    ]);
+  }
   return el("m:ctrlPr");
 }
 
@@ -225,7 +235,10 @@ function getAllText(node: MmlNode): string {
   return s;
 }
 
-function makeMathRun(text: string, options: { normal?: boolean; sty?: "p" | "b" | "bi" | "i" } = {}): XmlAstNode[] {
+function makeMathRun(
+  text: string,
+  options: { normal?: boolean; sty?: "p" | "b" | "bi" | "i"; fontSizeHalfPt?: number } = {},
+): XmlAstNode[] {
   // Strip Unicode invisible function application (\u2061) and invisible times (\u2062)
   // which render as stray tofu boxes in some Word font configurations
   const cleaned = text.replace(/[\u2061\u2062\u2063\u2064]/g, "");
@@ -240,6 +253,15 @@ function makeMathRun(text: string, options: { normal?: boolean; sty?: "p" | "b" 
       rPrChildren.push(el("m:sty", { "m:val": options.sty }));
     }
     rChildren.push(el("m:rPr", undefined, rPrChildren));
+  }
+  if (options.fontSizeHalfPt) {
+    const sz = String(options.fontSizeHalfPt);
+    rChildren.push(
+      el("w:rPr", undefined, [
+        el("w:sz", { "w:val": sz }),
+        el("w:szCs", { "w:val": sz }),
+      ]),
+    );
   }
   rChildren.push(el("m:t", { "xml:space": "preserve" }, [txt(cleaned)]));
   return [el("m:r", undefined, rChildren)];
@@ -836,14 +858,14 @@ function convertMathmlNode(node: MmlNode): XmlAstNode[] {
         .split(/\s+/)
         .filter(Boolean);
 
-      const rowCellLists: XmlAstNode[][] = [];
+      const rawCellAsts: XmlAstNode[][][] = [];
       for (const row of rows) {
         const rawCells = row.children.filter((c) => c.tag === "mtd");
         // Skip equation number label in mlabeledtr (first child)
         const cells = row.tag === "mlabeledtr" ? rawCells.slice(1) : rawCells;
         if (cells.length > maxCols) maxCols = cells.length;
 
-        const eNodes = cells.map((cell, colIdx) => {
+        const cellAsts = cells.map((cell, colIdx) => {
           if (!colAligns[colIdx]) {
             const cls = cell.attrs.class ?? "";
             const cellAlign = cell.attrs.columnalign ?? tableAttrAligns[colIdx] ?? "";
@@ -855,31 +877,44 @@ function convertMathmlNode(node: MmlNode): XmlAstNode[] {
               colAligns[colIdx] = "center";
             }
           }
-          return el("m:e", undefined, convertChildrenList(cell.children));
+          return convertChildrenList(cell.children);
         });
 
-        rowCellLists.push(eNodes);
+        rawCellAsts.push(cellAsts);
       }
 
-      const targetCols = Math.max(1, maxCols);
-      const mrElements: XmlAstNode[] = rowCellLists.map((eNodes) => {
-        while (eNodes.length < targetCols) {
-          eNodes.push(el("m:e"));
+      const rawColCount = Math.max(1, maxCols);
+      // Determine which columns have at least one non-empty cell across all rows.
+      // Dropping all-empty columns (e.g., leading `&` on every line of `aligned`)
+      // eliminates unwanted placeholder squares and aligns lines cleanly on the left.
+      const nonEmptyColIndices: number[] = [];
+      for (let c = 0; c < rawColCount; c++) {
+        const hasContent = rawCellAsts.some((r) => (r[c]?.length ?? 0) > 0);
+        if (hasContent) {
+          nonEmptyColIndices.push(c);
         }
+      }
+      if (nonEmptyColIndices.length === 0) {
+        nonEmptyColIndices.push(0);
+      }
+
+      const mrElements: XmlAstNode[] = rawCellAsts.map((rowCells) => {
+        const eNodes = nonEmptyColIndices.map((colIdx) => {
+          const ast = rowCells[colIdx] ?? [];
+          // Never emit an empty <m:e/> inside <m:mr>, as DOCX renderers draw a □ placeholder box
+          return el("m:e", undefined, ast.length > 0 ? ast : makeMathRun("\u200B"));
+        });
         return el("m:mr", undefined, eNodes);
       });
 
-      const mcNodes: XmlAstNode[] = [];
-      for (let c = 0; c < Math.max(1, maxCols); c++) {
-        mcNodes.push(
-          el("m:mc", undefined, [
-            el("m:mcPr", undefined, [
-              el("m:count", { "m:val": "1" }),
-              el("m:mcJc", { "m:val": colAligns[c] ?? "center" }),
-            ]),
+      const mcNodes: XmlAstNode[] = nonEmptyColIndices.map((colIdx) =>
+        el("m:mc", undefined, [
+          el("m:mcPr", undefined, [
+            el("m:count", { "m:val": "1" }),
+            el("m:mcJc", { "m:val": colAligns[colIdx] ?? "center" }),
           ]),
-        );
-      }
+        ]),
+      );
 
       return [
         el("m:m", undefined, [
@@ -1005,10 +1040,46 @@ export interface OmmlConversionResult {
  * Word OMML component (<m:oMath> for inline or <m:oMathPara><m:oMath> for display).
  * Returns null only if both Temml and DOM MathML fail to yield valid MathML.
  */
+function applyFontSizeToOmmlAst(node: XmlAstNode, fontSizeHalfPt: number): void {
+  if (node.type !== "element") return;
+  const sz = String(fontSizeHalfPt);
+  if (node.name === "m:r") {
+    const kids = node.elements ?? [];
+    const hasWrPr = kids.some((k) => k.type === "element" && k.name === "w:rPr");
+    if (!hasWrPr) {
+      const tIdx = kids.findIndex((k) => k.type === "element" && k.name === "m:t");
+      const wrPr = el("w:rPr", undefined, [
+        el("w:sz", { "w:val": sz }),
+        el("w:szCs", { "w:val": sz }),
+      ]);
+      if (tIdx >= 0) {
+        kids.splice(tIdx, 0, wrPr);
+      } else {
+        kids.push(wrPr);
+      }
+      node.elements = kids;
+    }
+    return;
+  }
+  if (node.name === "m:ctrlPr") {
+    node.elements = [
+      el("w:rPr", undefined, [
+        el("w:sz", { "w:val": sz }),
+        el("w:szCs", { "w:val": sz }),
+      ]),
+    ];
+    return;
+  }
+  for (const child of node.elements ?? []) {
+    applyFontSizeToOmmlAst(child, fontSizeHalfPt);
+  }
+}
+
 export function convertLatexToOmml(
   latex: string,
   displayMode: boolean,
   domMathml?: string,
+  fontSizeHalfPt?: number,
 ): OmmlConversionResult | null {
   const cleanLatex = normalizeLatex(latex);
   let mathmlNode: MmlNode | null = null;
@@ -1062,6 +1133,10 @@ export function convertLatexToOmml(
     ? el("m:oMathPara", { "xmlns:m": MATH_NS, "xmlns:w": WORD_NS }, [oMathNode])
     : oMathNode;
 
+  if (fontSizeHalfPt) {
+    applyFontSizeToOmmlAst(rootAst, fontSizeHalfPt);
+  }
+
   const component = convertToXmlComponent(rootAst as unknown as Parameters<typeof convertToXmlComponent>[0]);
   if (!component || typeof component === "string") {
     return null;
@@ -1071,5 +1146,199 @@ export function convertLatexToOmml(
     component: component as ImportedXmlComponent,
     xmlAst: rootAst,
     xmlString: serializeXmlAst(rootAst),
+  };
+}
+
+function serializeMmlNode(node: MmlNode): string {
+  const escText = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const attrsStr = Object.entries(node.attrs)
+    .map(([k, v]) => ` ${k}="${escText(v).replace(/"/g, "&quot;")}"`)
+    .join("");
+  const inner =
+    escText(node.text) + node.children.map((c) => serializeMmlNode(c)).join("");
+  if (!inner) {
+    return `<${node.tag}${attrsStr}/>`;
+  }
+  return `<${node.tag}${attrsStr}>${inner}</${node.tag}>`;
+}
+
+function findTopLevelBorderedMtable(
+  root: MmlNode,
+): { mtable: MmlNode; enclosedWithBorder: boolean } | null {
+  let cur: MmlNode | undefined = root;
+  let enclosedWithBorder = false;
+
+  while (cur) {
+    if (cur.tag === "mtable") {
+      return { mtable: cur, enclosedWithBorder };
+    }
+    if (cur.tag === "semantics") {
+      cur = cur.children.find((c) => c.tag !== "annotation" && c.tag !== "annotation-xml");
+      continue;
+    }
+    if (cur.tag === "menclose") {
+      const notation = (cur.attrs.notation ?? "").toLowerCase();
+      if (/top|bottom|left|right|box/.test(notation)) {
+        enclosedWithBorder = true;
+      }
+    }
+    if (
+      cur.tag === "math" ||
+      cur.tag === "mrow" ||
+      cur.tag === "mstyle" ||
+      cur.tag === "mpadded" ||
+      cur.tag === "menclose"
+    ) {
+      const nonEmpty = cur.children.filter((c) => c.tag !== "mspace");
+      if (nonEmpty.length === 1) {
+        cur = nonEmpty[0];
+        continue;
+      }
+    }
+    break;
+  }
+
+  return null;
+}
+
+function isPureTextMml(nodes: MmlNode[]): string | null {
+  if (nodes.length === 0) return "";
+  let out = "";
+  for (const n of nodes) {
+    const u = unwrapSingleMrow(n);
+    if (u.tag === "mtext") {
+      out += getAllText(u).replace(/\u00A0/g, " ");
+    } else if (u.tag === "mspace") {
+      out += " ";
+    } else if (u.tag === "mrow" || u.tag === "mstyle") {
+      const sub = isPureTextMml(u.children);
+      if (sub === null) return null;
+      out += sub;
+    } else {
+      return null;
+    }
+  }
+  return out;
+}
+
+function parseCellAlignment(cell: MmlNode, colAlignAttr?: string): TextAlignment | undefined {
+  const cls = cell.attrs.class ?? "";
+  const raw = cell.attrs.columnalign ?? colAlignAttr ?? "";
+  if (cls.includes("tml-left") || raw === "left") return "left";
+  if (cls.includes("tml-right") || raw === "right") return "right";
+  if (cls.includes("tml-center") || raw === "center") return "center";
+  return "center";
+}
+
+/**
+ * Detects a bordered LaTeX `\begin{array}{|...|}` table (which Temml/KaTeX render as
+ * a MathML `<mtable>` with cell border styles or `rowlines`/`columnlines`) and converts
+ * it into a genuine `TableBlock` so it exports as an editable Word table with borders
+ * and native OMML math inside each cell.
+ */
+export function tryConvertMathToTableBlock(block: MathBlock): TableBlock | null {
+  const cleanLatex = normalizeLatex(block.latex);
+  let mathmlNode: MmlNode | null = null;
+
+  if (cleanLatex) {
+    try {
+      const mmlStr = temml.renderToString(cleanLatex, {
+        displayMode: true,
+        xml: true,
+        throwOnError: false,
+      });
+      mathmlNode = parseMathmlXml(mmlStr);
+    } catch {
+      mathmlNode = null;
+    }
+  }
+  if (!mathmlNode && block.domMathml) {
+    mathmlNode = parseMathmlXml(block.domMathml);
+  }
+  if (!mathmlNode) return null;
+
+  const found = findTopLevelBorderedMtable(mathmlNode);
+  if (!found) return null;
+
+  const { mtable, enclosedWithBorder } = found;
+  const rows = mtable.children.filter((c) => c.tag === "mtr" || c.tag === "mlabeledtr");
+  if (rows.length < 2) return null;
+
+  const hasMtableLineAttrs =
+    /solid|dashed/i.test(mtable.attrs.columnlines ?? "") ||
+    /solid|dashed/i.test(mtable.attrs.rowlines ?? "") ||
+    /solid|dashed/i.test(mtable.attrs.frame ?? "");
+
+  const hasCellBorders = rows.some((r) =>
+    r.children.some(
+      (c) =>
+        c.tag === "mtd" &&
+        /border-(top|bottom|left|right)/i.test(c.attrs.style ?? ""),
+    ),
+  );
+
+  if (!enclosedWithBorder && !hasMtableLineAttrs && !hasCellBorders) {
+    return null;
+  }
+
+  const colAlignsAttr = (mtable.attrs.columnalign ?? "").trim().split(/\s+/).filter(Boolean);
+  const columnAligns: TextAlignment[] = [];
+  const tableRows: TableRowNode[] = [];
+
+  for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+    const rawCells = rows[rIdx].children.filter((c) => c.tag === "mtd");
+    const mtds = rows[rIdx].tag === "mlabeledtr" ? rawCells.slice(1) : rawCells;
+    if (mtds.length === 0) continue;
+
+    const isHeader = rIdx === 0;
+    const cells: TableCellNode[] = mtds.map((mtd, cIdx) => {
+      const alignment = parseCellAlignment(mtd, colAlignsAttr[cIdx]);
+      if (alignment && !columnAligns[cIdx]) {
+        columnAligns[cIdx] = alignment;
+      }
+
+      const pureText = isPureTextMml(mtd.children);
+      let cellBlocks: TableCellNode["blocks"];
+
+      if (pureText !== null) {
+        const trimmed = pureText.trim();
+        cellBlocks = trimmed
+          ? [
+              {
+                type: "paragraph",
+                alignment,
+                children: [{ type: "text", text: trimmed, style: isHeader ? { bold: true } : undefined }],
+              },
+            ]
+          : [];
+      } else {
+        const innerXml = mtd.children.map((c) => serializeMmlNode(c)).join("");
+        const cellMathml = `<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">${innerXml}</math>`;
+        cellBlocks = [
+          {
+            type: "paragraph",
+            alignment,
+            children: [{ type: "inlineMath", latex: "", domMathml: cellMathml }],
+          },
+        ];
+      }
+
+      return {
+        blocks: cellBlocks,
+        alignment,
+        isHeader,
+      };
+    });
+
+    tableRows.push({ cells, isHeader });
+  }
+
+  if (tableRows.length === 0) return null;
+
+  return {
+    type: "table",
+    rows: tableRows,
+    columnAligns: columnAligns.length > 0 ? columnAligns : undefined,
   };
 }

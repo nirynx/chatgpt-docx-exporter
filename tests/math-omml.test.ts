@@ -95,6 +95,24 @@ describe("MathML to OMML converter", () => {
     // Ensure empty <mspace/> after \Gamma didn't emit a space run
     expect(complex!.xmlString).not.toContain("<m:t xml:space=\"preserve\">Γ</m:t></m:r><m:r><m:rPr><m:nor/></m:rPr><m:t xml:space=\"preserve\"> </m:t>");
 
+    // Verify aligned equations with leading `&` (Eq 5 & Eq 7) have NO empty <m:e/> cells
+    const eq5 = convertLatexToOmml(
+      String.raw`\begin{aligned} &\frac{\partial^4 u}{\partial t^4} + \alpha\frac{\partial^3 u}{\partial x^2\partial t} \\ &+ \lambda\left(\frac{\partial u}{\partial x}\right)^2 \\ &= \nabla^2 u + F(x,y,z,t) \end{aligned}`,
+      true,
+    );
+    expect(eq5).not.toBeNull();
+    expect(eq5!.xmlString).not.toContain("<m:e/>");
+    expect(eq5!.xmlString).not.toContain("<m:e></m:e>");
+
+    const eq7 = convertLatexToOmml(
+      String.raw`\begin{aligned} \mathcal{Z}(\alpha,\beta,\gamma) &= \lim_{N\to\infty}\sum_{n=1}^{N}\frac{(-1)^n}{n!} \\ &\times \int_0^\infty \frac{x^{n+\alpha-1}e^{-\beta x}}{(1+x^2)^\gamma}\,{}_2 F_1\left(\begin{matrix} n+\alpha,\gamma \\ n+\beta+1 \end{matrix}; -x\right) dx \end{aligned}`,
+      true,
+    );
+    expect(eq7).not.toBeNull();
+    expect(eq7!.xmlString).toContain("<m:sPre>");
+    expect(eq7!.xmlString).not.toContain("<m:e/>");
+    expect(eq7!.xmlString).not.toContain("<m:e></m:e>");
+
     const doc = new Document({ sections: [{ children: paragraphs }] });
     const buf = await Packer.toBuffer(doc);
     expect(buf.byteLength).toBeGreaterThan(2000);

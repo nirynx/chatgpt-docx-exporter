@@ -17,7 +17,7 @@ export const DEFAULT_EXPORT_SETTINGS: ExportSettings = {
   includeAssistantMessages: true,
   includeImages: true,
   includeCodeBlocks: true,
-  includeTimestamps: true,
+  includeTimestamps: false,
   includeMessageSeparators: true,
   documentStyle: "academic",
   codeBlockTheme: "light",

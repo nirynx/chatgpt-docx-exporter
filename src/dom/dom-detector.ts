@@ -334,7 +334,11 @@ export function findScrollContainer(doc: Document = document): HTMLElement | nul
 }
 
 function hasUserBubbleHint(el: HTMLElement, referenceRoot?: HTMLElement): boolean {
-  if (el.querySelector(".whitespace-pre-wrap") && !el.querySelector(".markdown, [class*='markdown'], .katex, math, pre, table")) {
+  if (hasAssistantIndicators(el)) {
+    return false;
+  }
+
+  if (el.querySelector(".whitespace-pre-wrap")) {
     return true;
   }
 
@@ -343,23 +347,26 @@ function hasUserBubbleHint(el: HTMLElement, referenceRoot?: HTMLElement): boolea
     return true;
   }
 
-  // Check immediate children for right-aligned bubble classes
-  const alignedChild = el.querySelector<HTMLElement>('[class*="items-end"], [class*="justify-end"], [class*="ml-auto"], [class*="self-end"]');
-  if (alignedChild && !alignedChild.querySelector(".katex, math, pre, table, h1, h2, h3")) {
+  const alignedChild = el.querySelector<HTMLElement>(
+    '[class*="items-end"], [class*="justify-end"], [class*="ml-auto"], [class*="self-end"]',
+  );
+  if (alignedChild && !alignedChild.closest("button") && !alignedChild.querySelector("button")) {
     return true;
   }
 
-  // Geometry check in real browser layouts: right-aligned user prompt pill
+  // Geometry check in real browser layouts: right-aligned user prompt pill (never buttons/toolbars)
   const ownerWin = el.ownerDocument?.defaultView;
-  if (ownerWin && referenceRoot && !el.querySelector(".katex, math, pre, table, h1, h2, h3, ul, ol")) {
+  if (ownerWin && referenceRoot) {
     const refRect = referenceRoot.getBoundingClientRect();
     if (refRect.width > 200) {
-      const candidates = [el, ...(Array.from(el.children) as HTMLElement[])];
+      const candidates = [el, ...Array.from(el.querySelectorAll<HTMLElement>("div, span, p")).slice(0, 12)];
       for (const cand of candidates) {
+        if (cand.closest("button") || cand.querySelector("button")) continue;
+        if ((cand.textContent?.trim().length ?? 0) === 0) continue;
         const r = cand.getBoundingClientRect();
         if (
-          r.width > 20 &&
-          r.width < refRect.width * 0.65 &&
+          r.width > 16 &&
+          r.width < refRect.width * 0.68 &&
           r.left > refRect.left + refRect.width * 0.35 &&
           r.right <= refRect.right + 8
         ) {
@@ -419,8 +426,52 @@ export function inferRoleFromElement(el: HTMLElement, referenceRoot?: HTMLElemen
   return "assistant";
 }
 
+function isSponsoredOrClutterTurn(el: Element): boolean {
+  if (
+    el.matches('[data-message-author-role], [data-turn], [data-testid*="conversation-turn"]') ||
+    el.querySelector(
+      '[data-message-author-role], [data-turn], [data-testid*="conversation-turn"], ' +
+        '.markdown, [class*="markdown"], .katex, math, pre, table, button[data-testid*="copy"]',
+    )
+  ) {
+    return false;
+  }
+
+  if (
+    el.matches(
+      '[data-ad], [data-testid*="sponsor"], [data-testid*="upsell"], [data-testid*="promo"], ' +
+        '[aria-label="Sponsored"], [aria-label="Advertisement"]',
+    ) ||
+    el.closest(
+      '[data-ad], [data-testid*="sponsor"], [data-testid*="upsell"], [data-testid*="promo"], ' +
+        '[aria-label="Sponsored"], [aria-label="Advertisement"]',
+    )
+  ) {
+    return true;
+  }
+
+  const text = el.textContent ?? "";
+  if (text.length > 0 && text.length < 600) {
+    const hasInterestHeader = /this might also interest you\.?/i.test(text);
+    const hasAdBadge = Array.from(el.querySelectorAll("span, div, p, a, button")).some((n) => {
+      const t = n.textContent?.trim();
+      return t === "Ad" || t === "Sponsored";
+    });
+    const hasLearnMore = Array.from(el.querySelectorAll("a, button")).some((n) =>
+      /^learn more\b/i.test(n.textContent?.trim() ?? ""),
+    );
+    if ((hasInterestHeader && (hasAdBadge || hasLearnMore)) || (hasAdBadge && hasLearnMore)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function filterOutNestedAndChrome(nodes: HTMLElement[]): HTMLElement[] {
-  const clean = nodes.filter((n) => !isElementHidden(n) && !isInsideSidebarOrComposer(n));
+  const clean = nodes.filter(
+    (n) => !isElementHidden(n) && !isInsideSidebarOrComposer(n) && !isSponsoredOrClutterTurn(n),
+  );
   return clean.filter((node) => !clean.some((other) => other !== node && other.contains(node)));
 }
 
@@ -565,6 +616,7 @@ function detectTurnsByThreadStructure(doc: Document): DetectedTurn[] {
       ch instanceof HTMLElement &&
       !isElementHidden(ch) &&
       !isInsideSidebarOrComposer(ch) &&
+      !isSponsoredOrClutterTurn(ch) &&
       !isOnlyButtonsOrControls(ch) &&
       bestAnchors.some((a) => ch === a || ch.contains(a)),
   );
@@ -573,28 +625,14 @@ function detectTurnsByThreadStructure(doc: Document): DetectedTurn[] {
     return [];
   }
 
-  // Check if directTurnCandidates are actually blocks of ONE single message rather than separate turns
-  const hasDirectLeafCandidate = directTurnCandidates.some(
+  const containerTurnCandidates = directTurnCandidates.filter(
     (ch) =>
-      LEAF_BLOCK_TAGS.has(ch.tagName.toLowerCase()) ||
-      ch.classList.contains("katex-display") ||
-      ch.classList.contains("katex"),
+      !LEAF_BLOCK_TAGS.has(ch.tagName.toLowerCase()) &&
+      !ch.classList.contains("katex-display") &&
+      !ch.classList.contains("katex"),
   );
 
-  const looksLikeSeparateTurns =
-    !hasDirectLeafCandidate &&
-    directTurnCandidates.length >= 2 &&
-    (directTurnCandidates.some((ch) => hasUserBubbleHint(ch, bestMain!)) ||
-      directTurnCandidates.some((ch) => hasTurnActionToolbar(ch)) ||
-      directTurnCandidates.some((ch) => Boolean(ch.querySelector("[data-message-id]"))) ||
-      directTurnCandidates.filter(
-        (ch) =>
-          ch.querySelectorAll("p, pre, table, ul, ol, h1, h2, h3, .katex-display").length >= 2 ||
-          hasAssistantIndicators(ch),
-      ).length >= 1);
-
-  if (hasDirectLeafCandidate || (directTurnCandidates.length > 1 && !looksLikeSeparateTurns)) {
-    // All anchors belong to a single message container; lift up out of bare block containers if needed
+  if (containerTurnCandidates.length <= 1 && directTurnCandidates.length > containerTurnCandidates.length) {
     let singleTurn: HTMLElement = container;
     if (singleTurn === bestMain && directTurnCandidates.length === 1) {
       singleTurn = directTurnCandidates[0];
@@ -609,12 +647,31 @@ function detectTurnsByThreadStructure(doc: Document): DetectedTurn[] {
     ];
   }
 
-  return directTurnCandidates.map((el, idx) => ({
+  const finalCandidates =
+    containerTurnCandidates.length >= 2 ? containerTurnCandidates : directTurnCandidates;
+
+  const turns: DetectedTurn[] = finalCandidates.map((el, idx) => ({
     element: el,
     turnKey: el.getAttribute("data-message-id") || el.getAttribute("data-testid") || `thread-turn-${idx + 1}`,
     turnIndex: idx + 1,
     role: inferRoleFromElement(el, bestMain!),
   }));
+
+  const hasAnyStrongAssistant = turns.some((t) => hasAssistantIndicators(t.element));
+  if (hasAnyStrongAssistant) {
+    for (const t of turns) {
+      if (
+        t.role === "assistant" &&
+        !hasAssistantIndicators(t.element) &&
+        !hasTurnActionToolbar(t.element) &&
+        (t.element.textContent?.trim().length ?? 0) < 1500
+      ) {
+        t.role = "user";
+      }
+    }
+  }
+
+  return turns;
 }
 
 function detectTurnsInDocument(doc: Document): {

@@ -22,7 +22,15 @@ function extractTextLengthFromBlocks(blocks: BlockNode[]): number {
   const countInlines = (inlines: InlineNode[]) => {
     for (const n of inlines) {
       if (n.type === "text") len += n.text.length;
-      else if (n.type === "inlineMath") len += Math.min(24, n.latex.length);
+      else if (n.type === "inlineMath") {
+        const approxLen =
+          n.latex.length > 0
+            ? n.latex.length
+            : n.domMathml
+              ? Math.max(8, n.domMathml.replace(/<[^>]+>/g, "").length)
+              : 8;
+        len += Math.min(140, approxLen);
+      }
       else if (n.type === "link") countInlines(n.children);
       else if (n.type === "citation") len += n.label.length;
     }
@@ -53,7 +61,7 @@ function computeColumnWidths(table: TableBlock, totalWidthTwips: number): number
     let colIdx = 0;
     for (const cell of row.cells) {
       const span = cell.colSpan ?? 1;
-      const cellLen = Math.max(4, Math.min(80, extractTextLengthFromBlocks(cell.blocks)));
+      const cellLen = Math.max(4, Math.min(140, extractTextLengthFromBlocks(cell.blocks)));
       const perCol = cellLen / span;
       for (let s = 0; s < span && colIdx + s < maxCols; s++) {
         weights[colIdx + s] = Math.max(weights[colIdx + s], perCol);

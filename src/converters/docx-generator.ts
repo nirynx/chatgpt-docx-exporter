@@ -34,7 +34,7 @@ import {
   ExportSettings,
   StyleProfile,
 } from "../types/settings";
-import { convertLatexToOmml } from "./mathml-to-omml";
+import { convertLatexToOmml, tryConvertMathToTableBlock } from "./mathml-to-omml";
 import { renderEquationFallbackPng } from "./math-fallback-renderer";
 import { buildCodeBlockElement } from "./code-block-converter";
 import { buildTableElement, mapAlignment } from "./table-converter";
@@ -219,7 +219,20 @@ async function renderInlineNodes(
         );
       }
     } else if (node.type === "inlineMath") {
-      const omml = convertLatexToOmml(node.latex, false, node.domMathml);
+      // Scale down only long equations inside table cells so wide fractions/expressions fit within cell boundaries
+      let cellMathSizeHalfPt: number | undefined;
+      if (ctx.insideTableCell) {
+        const exprLen =
+          node.latex.length > 0
+            ? node.latex.length
+            : (node.domMathml?.replace(/<[^>]+>/g, "").length ?? 0);
+        if (exprLen >= 90) {
+          cellMathSizeHalfPt = 15; // 7.5pt for very wide fractions/derivatives
+        } else if (exprLen >= 52) {
+          cellMathSizeHalfPt = 17; // 8.5pt for medium-long cell equations
+        }
+      }
+      const omml = convertLatexToOmml(node.latex, false, node.domMathml, cellMathSizeHalfPt);
       if (omml) {
         out.push(omml.component as unknown as ParagraphChild);
       } else {
@@ -515,6 +528,19 @@ async function renderBlocks(
       }
 
       case "math": {
+        const mathTable = tryConvertMathToTableBlock(block);
+        if (mathTable) {
+          const tableEl = await buildTableElement(
+            mathTable,
+            ctx.profile,
+            ctx.contentWidthTwips,
+            (innerBlocks, indent) =>
+              renderBlocks(innerBlocks, { ...ctx, insideTableCell: true }, indent),
+          );
+          elements.push(tableEl);
+          elements.push(new Paragraph({ spacing: { before: 0, after: 100 } }));
+          break;
+        }
         elements.push(await renderMathBlock(block, ctx));
         break;
       }
@@ -587,13 +613,14 @@ function buildMessageHeader(
 ): Paragraph {
   const isUser = msg.role === "user";
   const accent = isUser ? ctx.profile.userAccentHex : ctx.profile.assistantAccentHex;
-  const label = msg.role.toUpperCase();
+  const label =
+    msg.role === "user" ? "User" : msg.role === "system" ? "System" : "Assistant";
 
   const runs: TextRun[] = [
     new TextRun({
       text: label,
       font: ctx.profile.headingFont,
-      size: 20, // 10pt
+      size: 19, // 9.5pt
       bold: true,
       color: accent,
     }),
@@ -602,9 +629,9 @@ function buildMessageHeader(
   if (ctx.settings.includeTimestamps && msg.timestamp) {
     runs.push(
       new TextRun({
-        text: `   •   ${msg.timestamp}`,
+        text: `  ·  ${msg.timestamp}`,
         font: ctx.profile.bodyFont,
-        size: 17,
+        size: 16,
         color: ctx.profile.mutedHex,
       }),
     );
@@ -612,24 +639,7 @@ function buildMessageHeader(
 
   return new Paragraph({
     keepNext: true,
-    spacing: { before: 180, after: 80 },
-    border: isUser
-      ? {
-          left: {
-            style: BorderStyle.SINGLE,
-            size: 24,
-            color: accent,
-            space: 8,
-          },
-        }
-      : undefined,
-    shading: isUser
-      ? {
-          type: ShadingType.CLEAR,
-          color: "auto",
-          fill: "F3F6FA",
-        }
-      : undefined,
+    spacing: { before: 120, after: 40 },
     children: runs,
   });
 }
@@ -639,40 +649,28 @@ function buildDocumentTitleBlock(
   ctx: DocxBuildContext,
   isSingleMessage: boolean,
 ): Paragraph[] {
-  const exportedDate = new Date(conv.exportedAt).toLocaleString();
-  const subtitle = isSingleMessage
-    ? `Exported ChatGPT Message  •  ${exportedDate}`
-    : `Exported ChatGPT Conversation  •  ${exportedDate}`;
+  if (isSingleMessage) {
+    return [];
+  }
 
   return [
     new Paragraph({
-      spacing: { before: 0, after: 60 },
-      children: [
-        new TextRun({
-          text: conv.title || "ChatGPT Conversation",
-          font: ctx.profile.headingFont,
-          size: 36, // 18pt
-          bold: true,
-          color: ctx.profile.textHex,
-        }),
-      ],
-    }),
-    new Paragraph({
-      spacing: { before: 0, after: 200 },
+      spacing: { before: 0, after: 140 },
       border: {
         bottom: {
           style: BorderStyle.SINGLE,
-          size: 8,
+          size: 4,
           color: ctx.profile.borderHex,
           space: 6,
         },
       },
       children: [
         new TextRun({
-          text: subtitle,
-          font: ctx.profile.bodyFont,
-          size: 18,
-          color: ctx.profile.mutedHex,
+          text: conv.title || "ChatGPT Conversation",
+          font: ctx.profile.headingFont,
+          size: 40, // 20pt
+          bold: true,
+          color: ctx.profile.textHex,
         }),
       ],
     }),
